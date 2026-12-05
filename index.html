@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="1級建築士">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#17924C">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>1級建築士 学科 学習管理ボード</title>
+  <style>
+    /* ベースデザイン（モバイルファースト・高視認性） */
+    :root {
+      --primary: #17924C;
+      --primary-dark: #0f6835;
+      --accent: #DC2626;
+      --warning: #D97706;
+      --info: #2563EB;
+      --bg: #F3F4F6;
+      --card: #FFFFFF;
+      --text: #1F2937;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding-bottom: 56px;
+    }
+    .container { max-width: 900px; margin: 0 auto; padding: 16px; }
+
+    /* ヘッダー＆カウントダウン */
+    header {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: #fff;
+      padding: 20px 18px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(23, 146, 76, 0.25);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .header-title h1 { font-size: 1.25rem; font-weight: 800; }
+    .header-title p { font-size: 0.8rem; opacity: 0.9; margin-top: 2px; }
+    .countdown-box {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 10px;
+      padding: 7px 14px;
+      text-align: center;
+    }
+    .countdown-label { font-size: 0.7rem; display: block; opacity: 0.95; }
+    .countdown-days { font-size: 1.45rem; font-weight: 900; line-height: 1.2; }
+
+    /* お知らせバナー */
+    .urgent-banner {
+      background: #F0FDF4;
+      border-left: 5px solid var(--primary);
+      border-radius: 8px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+    }
+    .urgent-banner strong { color: var(--primary-dark); font-size: 0.93rem; }
+    .urgent-banner span { font-size: 0.83rem; color: #166534; }
+
+    /* クイックアクションバー */
+    .quick-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 520px) { .quick-bar { grid-template-columns: 1fr; } }
+    .quick-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 10px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .quick-btn:active { transform: scale(0.98); }
+    .quick-btn:disabled { opacity: 0.6; cursor: wait; }
+    .q-auto { background: linear-gradient(135deg, #2563EB, #1D4ED8); color: #fff; }
+    .q-docs { background: #FFFFFF; color: #0F6835; border: 1.5px solid #17924C; }
+    .q-weak { background: #FFF5F5; color: #B91C1C; border: 1.5px solid #DC2626; }
+    .org-result {
+      display: none;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-left: 4px solid #2563EB;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 0.84rem;
+      color: #1E3A8A;
+    }
+    .org-result.err {
+      background: #FEF2F2;
+      border-color: #FECACA;
+      border-left-color: #DC2626;
+      color: #991B1B;
+    }
+
+    /* タブナビゲーション */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+    .tab-btn {
+      flex: 1 0 auto;
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 10px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(23, 146, 76, 0.25);
+    }
+
+    /* 週切替ナビ */
+    .week-switcher {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #F9FAFB;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .week-nav-btn {
+      background: #fff;
+      border: 1px solid #D1D5DB;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.8rem;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .week-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .week-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; flex: 1; }
+    .week-pill {
+      background: #fff;
+      border: 1px solid #D1D5DB;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .week-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* カード共通 */
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      border: 1px solid var(--border);
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 2px solid #F3F4F6;
+      padding-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* 進捗バー */
+    .progress-wrap { margin-bottom: 12px; }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--primary-dark);
+    }
+    .progress-bar-bg { height: 10px; background: #E5E7EB; border-radius: 999px; overflow: hidden; }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), #34D399);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    /* ToDoリスト */
+    .todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 8px;
+      border-bottom: 1px solid #F3F4F6;
+    }
+    .todo-item:last-child { border-bottom: none; }
+    .todo-item.done { opacity: 0.55; }
+    .todo-item.done .todo-text { text-decoration: line-through; }
+    .todo-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .todo-body { flex: 1; }
+    .todo-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .badge-hw { background: #FEE2E2; color: #B91C1C; }
+    .badge-rev { background: #FEF3C7; color: #92400E; }
+    .badge-pre { background: #DBEAFE; color: #1E40AF; }
+    .badge-web { background: #EDE9FE; color: #5B21B6; }
+    .badge-lec { background: #DCFCE7; color: #15803D; }
+    .badge-due { background: #F3F4F6; color: #374151; }
+    .todo-text { font-size: 0.92rem; font-weight: 600; }
+    .todo-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .del-btn { background: none; border: none; color: #9CA3AF; font-size: 0.9rem; cursor: pointer; padding: 4px; }
+    .del-btn:hover { color: var(--accent); }
+
+    /* カスタムToDo追加 */
+    .add-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+    }
+    .add-form select, .add-form input[type="text"] {
+      padding: 9px 10px;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    .add-form input[type="text"] { flex: 1 1 180px; }
+    .add-form button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    /* テスト成績 */
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .score-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #FAFAFA;
+    }
+    .score-card.pass { border-left: 4px solid var(--primary); }
+    .score-card.warn { border-left: 4px solid var(--accent); background: #FFF5F5; }
+    .score-val { font-size: 1.45rem; font-weight: 900; margin: 4px 0; }
+    .score-card.pass .score-val { color: var(--primary); }
+    .score-card.warn .score-val { color: var(--accent); }
+
+    /* 年間日程テーブル */
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .filter-btn {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .filter-btn.active { background: var(--text); color: #fff; border-color: var(--text); }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; min-width: 580px; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #F9FAFB; font-weight: 800; color: #374151; white-space: nowrap; }
+    tr.row-exam { background: #FEF2F2; font-weight: 700; }
+    tr.row-done { opacity: 0.5; background: #F9FAFB; }
+    .tag-phase { font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; font-weight: 700; white-space: nowrap; }
+    .p-rikigaku { background: #DBEAFE; color: #1D4ED8; }
+    .p-riron { background: #DCFCE7; color: #15803D; }
+    .p-exam { background: #FEE2E2; color: #B91C1C; }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .note-box {
+      background: #F0FDF4;
+      border: 1px solid #BBF7D0;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.84rem;
+      color: #166534;
+    }
+
+    /* パスコードロック画面 */
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: #F3F4F6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 9999;
+    }
+    .lock-card {
+      background: #fff;
+      width: 100%;
+      max-width: 360px;
+      border-radius: 16px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.1);
+      border: 1px solid var(--border);
+    }
+    .lock-card h2 { font-size: 1.15rem; color: var(--primary-dark); margin-bottom: 6px; }
+    .lock-card p { font-size: 0.82rem; color: var(--muted); margin-bottom: 18px; }
+    .lock-input {
+      width: 100%;
+      padding: 12px;
+      font-size: 1.3rem;
+      text-align: center;
+      letter-spacing: 0.35em;
+      border: 2px solid #D1D5DB;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .lock-input:focus { border-color: var(--primary); }
+    .lock-btn {
+      width: 100%;
+      padding: 12px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .lock-err { color: var(--accent); font-size: 0.8rem; margin-top: 8px; min-height: 1.2em; }
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .footer-btn {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- パスコードロック画面（中身データはすべてスプレッドシート側で保護） -->
+  <div id="lockScreen">
+    <div class="lock-card">
+      <div style="font-size:2rem; margin-bottom:6px;">🔒</div>
+      <h2>学習管理ボード（個人用）</h2>
+      <p>パスコードを入力してください<br>（一度解除すると次回から入力不要です）</p>
+      <input type="password" id="pinInput" class="lock-input" inputmode="numeric" maxlength="8" placeholder="••••" onkeydown="if(event.key==='Enter') checkPin()">
+      <button class="lock-btn" onclick="checkPin()">ロック解除</button>
+      <div id="pinErr" class="lock-err"></div>
+    </div>
+  </div>
+
+  <div class="container" id="appContainer" style="display:none;">
+    <!-- ヘッダー -->
+    <header>
+      <div class="header-top">
+        <div class="header-title">
+          <h1>📐 1級建築士 学科 学習管理ボード</h1>
+          <p>2027年 学科本科（日曜コース）｜スプレッドシート連動版</p>
+        </div>
+        <div class="countdown-box">
+          <span class="countdown-label">本試験まであと</span>
+          <span class="countdown-days" id="daysLeft">--日</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- お知らせバナー（スプレッドシートから取得） -->
+    <div class="urgent-banner">
+      <strong id="bannerTitle">📡 スプレッドシートから最新データを読み込み中...</strong><br>
+      <span id="bannerSub">初回読み込みに数秒かかる場合があります。</span>
+    </div>
+
+    <!-- Googleドライブ連携・自動整理クイックバー -->
+    <div class="quick-bar">
+      <button id="btnAutoOrganize" class="quick-btn q-auto" onclick="runAutoOrganize()">🤖 受信箱を自動整理</button>
+      <a class="quick-btn q-docs" href="https://drive.google.com/drive/folders/1JkjXc8b4wp3DyFGTxcYL_q3sq7Nz-NV8?usp=drive_link" target="_blank" rel="noopener">📚 整理済み資料を開く</a>
+      <a class="quick-btn q-weak" href="https://drive.google.com/drive/folders/1ETLqk-wSzSPnKCEGeKZU-5XYAgnEuVgY?usp=drive_link" target="_blank" rel="noopener">🔥 弱点克服ノートを開く</a>
+    </div>
+    <div id="organizeResult" class="org-result"></div>
+
+    <!-- タブ切替 -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('todo', this)">✅ 週別ToDo</button>
+      <button class="tab-btn" onclick="switchTab('score', this)">📊 テスト成績</button>
+      <button class="tab-btn" onclick="switchTab('schedule', this)">📅 年間日程・締切</button>
+      <button class="tab-btn" onclick="switchTab('rule', this)">📁 運用・DB編集</button>
+    </div>
+
+    <!-- パネル1：週別ToDo -->
+    <section id="panel-todo" class="panel active">
+      <div class="card">
+        <div class="week-switcher">
+          <button class="week-nav-btn" id="prevWeekBtn" onclick="moveWeek(-1)">◀ 前の週</button>
+          <div class="week-pills" id="weekPills"></div>
+          <button class="week-nav-btn" id="nextWeekBtn" onclick="moveWeek(1)">次の週 ▶</button>
+        </div>
+
+        <div class="card-title">
+          <span id="weekTitle">読み込み中...</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span id="syncStatus" style="font-size:0.76rem; color:var(--primary-dark); font-weight:700;">☁️ 待機中</span>
+            <button onclick="loadFromSheet(true)" style="background:#F3F4F6; border:1px solid #D1D5DB; border-radius:6px; padding:2px 8px; font-size:0.74rem; cursor:pointer; font-weight:700; color:#374151;">🔄 同期</button>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span>この週の消化率</span>
+            <span id="todoProgressText">0% (0 / 0)</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="todoProgressBar"></div>
+          </div>
+        </div>
+        <div id="todoList"></div>
+
+        <div class="add-form">
+          <select id="newTodoCat">
+            <option value="hw">宿題</option>
+            <option value="rev">復習</option>
+            <option value="pre">予習</option>
+            <option value="web">Web講義</option>
+            <option value="lec">講義</option>
+          </select>
+          <input type="text" id="newTodoText" placeholder="この週のToDoを追加（自動でシート保存）">
+          <button onclick="addCustomTodo()">＋ 追加</button>
+        </div>
+      </div>
+
+      <div class="note-box" id="weekNoteBox"></div>
+    </section>
+
+    <!-- パネル2：テスト成績 -->
+    <section id="panel-score" class="panel">
+      <div class="card">
+        <div class="card-title"><span>テスト・宿題 得点推移（目標：常時80点以上）</span></div>
+        <div class="score-grid" id="scoreGrid"></div>
+        <div class="note-box">
+          <strong>📈 合格データ基準（配布資料より）</strong><br>
+          ・力学対策テスト3回提出＆得点率80%達成者の本試験正答率：<strong>91.6%</strong>（未提出者：67.7%）<br>
+          ・理論講義 学力チェックテスト(A) 80%達成者の正答率：<strong>87.6%</strong>（60%未満：49.7%）
+        </div>
+      </div>
+    </section>
+
+    <!-- パネル3：年間日程 -->
+    <section id="panel-schedule" class="panel">
+      <div class="card">
+        <div class="card-title"><span>2027年 日曜本科 年間スケジュール＆宿題提出期限</span></div>
+        <div style="font-size:0.82rem; color:#B91C1C; background:#FEF2F2; padding:8px 10px; border-radius:6px; margin-bottom:10px;">
+          <strong>⚠️ 1/10(日)以降の重要ルール：</strong> 毎週日曜（9:30〜13:30）＋毎週火曜夜間（18:30〜21:00）の週2通学になります。<strong>毎週土曜日が「先週火曜の復習宿題＋明日日曜の予習宿題」のダブル締切日</strong>です。
+        </div>
+        <div class="filter-bar">
+          <button class="filter-btn active" onclick="filterSchedule('all', this)">すべて</button>
+          <button class="filter-btn" onclick="filterSchedule('rikigaku', this)">力学対策</button>
+          <button class="filter-btn" onclick="filterSchedule('riron', this)">理論・完全攻略</button>
+          <button class="filter-btn" onclick="filterSchedule('exam', this)">中間・模試・本試験</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th style="width:42px;">済</th><th>日付</th><th>区分</th><th>講義・イベント</th><th>宿題提出期限</th></tr>
+            </thead>
+            <tbody id="scheduleBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- パネル4：運用・DB直接編集 -->
+    <section id="panel-rule" class="panel">
+      <div class="card">
+        <div class="card-title"><span>Googleスプレッドシート＆ドライブ連携</span></div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <a class="quick-btn q-docs" style="padding:8px 14px;" href="https://drive.google.com/drive/folders/1ydbxBLbqq-GKaJ0JBPJOhSvOpYiw_SSt?usp=drive_link" target="_blank" rel="noopener">📥 スキャン受信箱を開く</a>
+          <a class="quick-btn q-docs" style="padding:8px 14px;" href="https://docs.google.com/spreadsheets/d/1weWffmVO2yvly0iTXdvA8h8Wj2Osb14-hm4V2lcXAZc/edit" target="_blank" rel="noopener">📊 学習管理DB（スプレッドシート）を開く</a>
+        </div>
+        <ol style="padding-left:20px; font-size:0.88rem; display:flex; flex-direction:column; gap:8px;">
+          <li><strong>今後のデータ更新は再デプロイ不要</strong>：スプレッドシートにToDoやテスト成績を追記すれば、PC・スマホ双方に即反映されます。</li>
+          <li><strong>スキャンPDF整理</strong>：受信箱へ入れて上部の「🤖 受信箱を自動整理」を押せばAIが自動リネーム＆8科目振り分けします。</li>
+          <li><strong>途中式の失点診断・弱点PDF生成</strong>：Antigravityへ写真またはテスト名をお伝えください。</li>
+        </ol>
+      </div>
+    </section>
+
+    <div class="footer-bar">
+      <span style="font-size:0.74rem; color:var(--muted);">DB: Googleスプレッドシート連動</span>
+      <button class="footer-btn" onclick="lockBoard()">🔒 画面をロックする</button>
+    </div>
+  </div>
+
+  <script>
+    // GAS WebアプリURL（データ本体はすべて非公開スプレッドシート側で管理）
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbzyKQoVJqhOsYBq_ziov2T2SxavCP5fjOORJ7EZmZkNUAsgbusSng4ph04fFM38Q5N0pw/exec';
+    const STORAGE_UNLOCK_KEY = 'kenchikushi_2027_pinhash_v2';
+    const STORAGE_CACHE_KEY = 'kenchikushi_2027_sheet_cache_v2';
+    const TARGET_PIN_HASH = 244541195;
+
+    let db = { config: {}, weeks: [], scores: [], schedules: [] };
+    let currentWeekIndex = 0;
+    let currentFilter = 'all';
+    let isLoading = false;
+    let isSaving = false;
+    let initialWeekSet = false;
+
+    // パスコードハッシュ計算
+    function calcPinHash(pin) {
+      const s = 'nh_pin_' + pin;
+      let v = 5381;
+      for (let i = 0; i < s.length; i++) {
+        v = ((v << 5) + v) + s.charCodeAt(i);
+        v = v & 0x7fffffff;
+      }
+      return v;
+    }
+
+    function getSavedPinHash() {
+      return localStorage.getItem(STORAGE_UNLOCK_KEY) || '';
+    }
+
+    function setSyncStatus(text, color) {
+      const el = document.getElementById('syncStatus');
+      if (el) {
+        el.textContent = text;
+        if (color) el.style.color = color;
+      }
+    }
+
+    // 本試験カウントダウン更新
+    function updateCountdown() {
+      const targetStr = (db.config && db.config.examDate) || '2027-07-25T09:25:00+09:00';
+      const examDate = new Date(targetStr);
+      const diffMs = examDate - new Date();
+      const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+      document.getElementById('daysLeft').textContent = days + '日';
+    }
+
+    // GASへのPOST共通処理（CORSプリフライト回避のためtext/plainを使用）
+    async function callGas(payload) {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ pinHash: getSavedPinHash() }, payload)),
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || '処理に失敗しました');
+      return data;
+    }
+
+    // スプレッドシートから全データ取得
+    async function loadFromSheet(manual = false) {
+      if (!getSavedPinHash() || isLoading || isSaving) return;
+      isLoading = true;
+      setSyncStatus('☁️ 読込中...', '#2563EB');
+      try {
+        const data = await callGas({ action: 'load' });
+        db = {
+          config: data.config || {},
+          weeks: data.weeks || [],
+          scores: data.scores || [],
+          schedules: data.schedules || []
+        };
+        localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(db));
+
+        if (!initialWeekSet && db.weeks.length > 0) {
+          const defKey = db.config.defaultWeek || '';
+          const foundIdx = db.weeks.findIndex(w => w.key === defKey);
+          currentWeekIndex = foundIdx >= 0 ? foundIdx : Math.max(0, db.weeks.length - 1);
+          initialWeekSet = true;
+        }
+        renderAll();
+        const nowStr = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+        setSyncStatus(`☁️ 同期済 (${nowStr})`, '#0f6835');
+      } catch (e) {
+        setSyncStatus(manual ? '⚠️ 同期エラー: ' + e.message : 'キャッシュ表示中', '#D97706');
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    // チェック・追加ToDoをスプレッドシートへ保存
+    async function saveToSheet() {
+      localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(db));
+      if (!getSavedPinHash()) return;
+      isSaving = true;
+      setSyncStatus('☁️ 保存中...', '#2563EB');
+      try {
+        await callGas({
+          action: 'save',
+          weeks: db.weeks,
+          schedules: db.schedules
+        });
+        const nowStr = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+        setSyncStatus(`☁️ 保存済 (${nowStr})`, '#0f6835');
+      } catch (e) {
+        setSyncStatus('⚠️ 保存失敗(' + e.message + ')', '#DC2626');
+      } finally {
+        isSaving = false;
+      }
+    }
+
+    // 受信箱のPDF自動整理（GAS＋Gemini API）
+    async function runAutoOrganize() {
+      const btn = document.getElementById('btnAutoOrganize');
+      const box = document.getElementById('organizeResult');
+      btn.disabled = true;
+      btn.textContent = '⏳ AIがPDFを整理中...';
+      box.className = 'org-result';
+      box.style.display = 'block';
+      box.innerHTML = 'Googleドライブの受信箱を確認しています（PDF解析に10〜20秒ほどかかる場合があります）...';
+      try {
+        const data = await callGas({ action: 'organize' });
+        let html = `<strong>✅ ${data.message}</strong>`;
+        if (data.moved && data.moved.length > 0) {
+          html += '<ul style="margin:6px 0 0 18px; padding:0;">' +
+            data.moved.map(m => `<li><strong>[${m.folder}]</strong> ${m.to}</li>`).join('') + '</ul>';
+        }
+        if (data.skipped && data.skipped.length > 0) {
+          html += `<div style="margin-top:6px; font-size:0.78rem; color:#6B7280;">スキップ: ${data.skipped.join(', ')}</div>`;
+        }
+        box.innerHTML = html;
+      } catch (e) {
+        box.className = 'org-result err';
+        box.innerHTML = `<strong>⚠️ 整理に失敗しました：</strong> ${e.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 受信箱を自動整理';
+      }
+    }
+
+    function getCatBadge(cat) {
+      const map = {
+        hw: { cls: 'badge-hw', label: '宿題' },
+        rev: { cls: 'badge-rev', label: '復習' },
+        pre: { cls: 'badge-pre', label: '予習' },
+        web: { cls: 'badge-web', label: 'Web講義' },
+        lec: { cls: 'badge-lec', label: '講義' }
+      };
+      const item = map[cat] || map.hw;
+      return `<span class="badge ${item.cls}">${item.label}</span>`;
+    }
+
+    function renderAll() {
+      updateCountdown();
+      if (db.config.bannerTitle) document.getElementById('bannerTitle').textContent = db.config.bannerTitle;
+      if (db.config.bannerSub) document.getElementById('bannerSub').textContent = db.config.bannerSub;
+      renderTodos();
+      renderScores();
+      renderSchedule();
+    }
+
+    function renderTodos() {
+      const pillsEl = document.getElementById('weekPills');
+      pillsEl.innerHTML = '';
+      if (!db.weeks || db.weeks.length === 0) return;
+
+      if (currentWeekIndex >= db.weeks.length) currentWeekIndex = db.weeks.length - 1;
+      db.weeks.forEach((w, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'week-pill' + (idx === currentWeekIndex ? ' active' : '');
+        btn.textContent = w.pillLabel;
+        btn.onclick = () => { currentWeekIndex = idx; renderTodos(); };
+        pillsEl.appendChild(btn);
+      });
+      document.getElementById('prevWeekBtn').disabled = currentWeekIndex === 0;
+      document.getElementById('nextWeekBtn').disabled = currentWeekIndex === db.weeks.length - 1;
+
+      const weekObj = db.weeks[currentWeekIndex];
+      document.getElementById('weekTitle').textContent = weekObj.title;
+      document.getElementById('weekNoteBox').innerHTML = weekObj.note || '';
+
+      const listEl = document.getElementById('todoList');
+      listEl.innerHTML = '';
+      let doneCount = 0;
+      (weekObj.todos || []).forEach((t, idx) => {
+        if (t.done) doneCount++;
+        const div = document.createElement('div');
+        div.className = 'todo-item' + (t.done ? ' done' : '');
+        div.innerHTML = `
+          <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo(${idx})">
+          <div class="todo-body">
+            <div class="todo-badges">
+              ${getCatBadge(t.cat)}
+              ${t.due ? `<span class="badge badge-due">📅 ${t.due}</span>` : ''}
+            </div>
+            <div class="todo-text">${t.text}</div>
+            ${t.sub ? `<div class="todo-sub">${t.sub}</div>` : ''}
+          </div>
+          ${t.custom ? `<button class="del-btn" onclick="deleteTodo(${idx})" title="削除">✕</button>` : ''}
+        `;
+        listEl.appendChild(div);
+      });
+      const total = (weekObj.todos || []).length;
+      const pct = total ? Math.round((doneCount / total) * 100) : 0;
+      document.getElementById('todoProgressText').textContent = `${pct}% (${doneCount} / ${total})`;
+      document.getElementById('todoProgressBar').style.width = pct + '%';
+    }
+
+    function moveWeek(delta) {
+      const next = currentWeekIndex + delta;
+      if (next >= 0 && next < db.weeks.length) {
+        currentWeekIndex = next;
+        renderTodos();
+      }
+    }
+
+    function toggleTodo(idx) {
+      db.weeks[currentWeekIndex].todos[idx].done = !db.weeks[currentWeekIndex].todos[idx].done;
+      renderTodos();
+      saveToSheet();
+    }
+
+    function addCustomTodo() {
+      const cat = document.getElementById('newTodoCat').value;
+      const input = document.getElementById('newTodoText');
+      const text = input.value.trim();
+      if (!text || !db.weeks[currentWeekIndex]) return;
+      db.weeks[currentWeekIndex].todos.push({
+        id: 'c_' + Date.now(),
+        cat,
+        due: '追加タスク',
+        text,
+        sub: '',
+        done: false,
+        custom: true
+      });
+      input.value = '';
+      renderTodos();
+      saveToSheet();
+    }
+
+    function deleteTodo(idx) {
+      db.weeks[currentWeekIndex].todos.splice(idx, 1);
+      renderTodos();
+      saveToSheet();
+    }
+
+    function renderScores() {
+      const grid = document.getElementById('scoreGrid');
+      grid.innerHTML = '';
+      (db.scores || []).forEach(s => {
+        const cls = s.status === 'pass' ? 'pass' : (s.status === 'warn' ? 'warn' : '');
+        const div = document.createElement('div');
+        div.className = 'score-card ' + cls;
+        div.innerHTML = `
+          <div style="font-size:0.8rem; color:var(--muted);">${s.title}</div>
+          <div class="score-val" ${!cls ? 'style="color:var(--muted);"' : ''}>${s.score} <span style="font-size:0.85rem;">${s.subScore}</span></div>
+          <div style="font-size:0.8rem; ${s.status === 'warn' ? 'color:#991B1B;' : ''}">${s.memo}</div>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    function renderSchedule() {
+      const tbody = document.getElementById('scheduleBody');
+      tbody.innerHTML = '';
+      (db.schedules || []).forEach((item, idx) => {
+        if (currentFilter !== 'all' && item.phase !== currentFilter) return;
+        const tr = document.createElement('tr');
+        tr.className = (item.phase === 'exam' ? 'row-exam ' : '') + (item.done ? 'row-done' : '');
+        const pCls = item.phase === 'rikigaku' ? 'p-rikigaku' : (item.phase === 'exam' ? 'p-exam' : 'p-riron');
+        tr.innerHTML = `
+          <td><input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleSched(${idx})" style="width:17px;height:17px;accent-color:var(--primary);cursor:pointer;"></td>
+          <td style="white-space:nowrap; font-weight:700;">${item.date}</td>
+          <td><span class="tag-phase ${pCls}">${item.label}</span></td>
+          <td>${item.title}</td>
+          <td style="white-space:nowrap; color:#B91C1C; font-weight:600;">${item.hw}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function toggleSched(idx) {
+      db.schedules[idx].done = !db.schedules[idx].done;
+      renderSchedule();
+      saveToSheet();
+    }
+
+    function filterSchedule(phase, btn) {
+      currentFilter = phase;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSchedule();
+    }
+
+    function switchTab(name, btnEl) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btnEl.classList.add('active');
+      document.getElementById('panel-' + name).classList.add('active');
+    }
+
+    // ロック解除＆起動
+    function unlockUI() {
+      document.getElementById('lockScreen').style.display = 'none';
+      document.getElementById('appContainer').style.display = 'block';
+      // キャッシュがあれば即座に表示してから最新を裏で取得
+      const cached = localStorage.getItem(STORAGE_CACHE_KEY);
+      if (cached) {
+        try {
+          db = JSON.parse(cached);
+          if (!initialWeekSet && db.weeks && db.weeks.length > 0) {
+            const defKey = (db.config && db.config.defaultWeek) || '';
+            const foundIdx = db.weeks.findIndex(w => w.key === defKey);
+            currentWeekIndex = foundIdx >= 0 ? foundIdx : Math.max(0, db.weeks.length - 1);
+            initialWeekSet = true;
+          }
+          renderAll();
+        } catch {}
+      }
+      loadFromSheet();
+    }
+
+    function checkPin() {
+      const input = document.getElementById('pinInput');
+      const err = document.getElementById('pinErr');
+      const h = calcPinHash(input.value.trim());
+      if (h === TARGET_PIN_HASH) {
+        localStorage.setItem(STORAGE_UNLOCK_KEY, String(h));
+        err.textContent = '';
+        input.value = '';
+        unlockUI();
+      } else {
+        err.textContent = 'パスコードが違います';
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function lockBoard() {
+      localStorage.removeItem(STORAGE_UNLOCK_KEY);
+      document.getElementById('appContainer').style.display = 'none';
+      document.getElementById('lockScreen').style.display = 'flex';
+      document.getElementById('pinInput').focus();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') loadFromSheet();
+    });
+
+    if ((location.protocol === 'http:' || location.protocol === 'https:') && 'serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // 初期化
+    if (getSavedPinHash() === String(TARGET_PIN_HASH)) {
+      unlockUI();
+    }
+  </script>
+</body>
+</html>
