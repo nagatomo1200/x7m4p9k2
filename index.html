@@ -304,6 +304,31 @@
     .score-val { font-size: 1.45rem; font-weight: 900; margin: 4px 0; }
     .score-card.pass .score-val { color: var(--primary); }
     .score-card.warn .score-val { color: var(--accent); }
+    .score-section { margin-bottom: 16px; }
+    .score-sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #F3F4F6;
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .score-avg-badge {
+      font-size: 0.76rem;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #DCFCE7;
+      color: #166534;
+      font-weight: 800;
+    }
+    .score-avg-badge.warn { background: #FEE2E2; color: #B91C1C; }
 
     /* 年間日程テーブル */
     .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -505,7 +530,16 @@
     <section id="panel-score" class="panel">
       <div class="card">
         <div class="card-title"><span>テスト・宿題 得点推移（目標：常時80点以上）</span></div>
-        <div class="score-grid" id="scoreGrid"></div>
+        <div class="filter-bar" id="scoreFilterBar">
+          <button class="filter-btn active" onclick="filterScores('all', this)">すべて</button>
+          <button class="filter-btn" onclick="filterScores('struct', this)">構造・力学</button>
+          <button class="filter-btn" onclick="filterScores('law', this)">法規</button>
+          <button class="filter-btn" onclick="filterScores('plan', this)">計画</button>
+          <button class="filter-btn" onclick="filterScores('env', this)">環境・設備</button>
+          <button class="filter-btn" onclick="filterScores('const', this)">施工</button>
+          <button class="filter-btn" onclick="filterScores('exam', this)">模試・確認</button>
+        </div>
+        <div id="scoreSections"></div>
         <div class="note-box">
           <strong>📈 合格データ基準（配布資料より）</strong><br>
           ・力学対策テスト3回提出＆得点率80%達成者の本試験正答率：<strong>91.6%</strong>（未提出者：67.7%）<br>
@@ -570,6 +604,7 @@
     let db = { config: {}, weeks: [], scores: [], schedules: [] };
     let currentWeekIndex = 0;
     let currentFilter = 'all';
+    let currentScoreFilter = 'all';
     let isLoading = false;
     let isSaving = false;
     let initialWeekSet = false;
@@ -808,20 +843,97 @@
       saveToSheet();
     }
 
+    const SCORE_SUBJECTS = [
+      { key: 'struct', label: '📐 構造・力学' },
+      { key: 'law', label: '⚖️ 法規' },
+      { key: 'plan', label: '🏛️ 計画' },
+      { key: 'env', label: '🌿 環境・設備' },
+      { key: 'const', label: '🏗️ 施工' },
+      { key: 'exam', label: '📝 模試・総合確認' }
+    ];
+
+    // テスト名から科目を自動判定
+    function detectScoreSubject(title) {
+      const t = title || '';
+      if (/模試|中間|実力|本試験|マラソン|総仕上げ/.test(t)) return 'exam';
+      if (/法規/.test(t)) return 'law';
+      if (/計画/.test(t)) return 'plan';
+      if (/環境|設備/.test(t)) return 'env';
+      if (/施工/.test(t)) return 'const';
+      if (/力学|構造/.test(t)) return 'struct';
+      return 'exam';
+    }
+
+    function filterScores(subj, btn) {
+      currentScoreFilter = subj;
+      document.querySelectorAll('#scoreFilterBar .filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderScores();
+    }
+
     function renderScores() {
-      const grid = document.getElementById('scoreGrid');
-      grid.innerHTML = '';
-      (db.scores || []).forEach(s => {
-        const cls = s.status === 'pass' ? 'pass' : (s.status === 'warn' ? 'warn' : '');
-        const div = document.createElement('div');
-        div.className = 'score-card ' + cls;
-        div.innerHTML = `
-          <div style="font-size:0.8rem; color:var(--muted);">${s.title}</div>
-          <div class="score-val" ${!cls ? 'style="color:var(--muted);"' : ''}>${s.score} <span style="font-size:0.85rem;">${s.subScore}</span></div>
-          <div style="font-size:0.8rem; ${s.status === 'warn' ? 'color:#991B1B;' : ''}">${s.memo}</div>
-        `;
-        grid.appendChild(div);
+      const container = document.getElementById('scoreSections');
+      container.innerHTML = '';
+      const grouped = {};
+      SCORE_SUBJECTS.forEach(s => { grouped[s.key] = []; });
+      (db.scores || []).forEach(item => {
+        const key = detectScoreSubject(item.title);
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(item);
       });
+
+      const targetSubjects = currentScoreFilter === 'all'
+        ? SCORE_SUBJECTS.filter(s => grouped[s.key].length > 0)
+        : SCORE_SUBJECTS.filter(s => s.key === currentScoreFilter);
+
+      let renderedAny = false;
+      targetSubjects.forEach(subj => {
+        const items = grouped[subj.key] || [];
+        if (items.length === 0) {
+          const empty = document.createElement('div');
+          empty.style.cssText = 'font-size:0.84rem; color:var(--muted); padding:16px 8px; text-align:center;';
+          empty.textContent = `${subj.label} の記録はまだありません`;
+          container.appendChild(empty);
+          renderedAny = true;
+          return;
+        }
+        renderedAny = true;
+
+        // 数値得点から科目平均を計算（未実施を除く）
+        const nums = items
+          .filter(it => it.status !== 'pending')
+          .map(it => {
+            const m = String(it.score || '').match(/(\d+(?:\.\d+)?)/);
+            return m ? parseFloat(m[1]) : null;
+          })
+          .filter(v => v !== null);
+        const avg = nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length) : null;
+        const avgBadge = avg !== null
+          ? `<span class="score-avg-badge ${avg < 80 ? 'warn' : ''}">平均 ${avg.toFixed(1)}点（${items.length}件）</span>`
+          : `<span class="score-avg-badge" style="background:#E5E7EB; color:#4B5563;">${items.length}件</span>`;
+
+        const sec = document.createElement('div');
+        sec.className = 'score-section';
+        sec.innerHTML = `<div class="score-sec-head"><span>${subj.label}</span>${avgBadge}</div><div class="score-grid"></div>`;
+        const grid = sec.querySelector('.score-grid');
+
+        items.forEach(s => {
+          const cls = s.status === 'pass' ? 'pass' : (s.status === 'warn' ? 'warn' : '');
+          const div = document.createElement('div');
+          div.className = 'score-card ' + cls;
+          div.innerHTML = `
+            <div style="font-size:0.8rem; color:var(--muted);">${s.title}</div>
+            <div class="score-val" ${!cls ? 'style="color:var(--muted);"' : ''}>${s.score} <span style="font-size:0.85rem;">${s.subScore}</span></div>
+            <div style="font-size:0.8rem; ${s.status === 'warn' ? 'color:#991B1B;' : ''}">${s.memo}</div>
+          `;
+          grid.appendChild(div);
+        });
+        container.appendChild(sec);
+      });
+
+      if (!renderedAny) {
+        container.innerHTML = '<div style="font-size:0.84rem; color:var(--muted); padding:16px 8px; text-align:center;">記録がありません</div>';
+      }
     }
 
     function renderSchedule() {
