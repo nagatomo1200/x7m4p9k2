@@ -341,6 +341,90 @@
     }
     .score-avg-badge.warn { background: #FEE2E2; color: #B91C1C; }
 
+    /* 直近の宿題締切カウントダウン */
+    .next-due-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 9px 13px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      border: 1px solid #BBF7D0;
+      background: #F0FDF4;
+      color: #166534;
+    }
+    .next-due-bar.due-soon { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+    .next-due-bar.due-urgent { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+    .due-days-pill {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.08);
+      font-weight: 800;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    /* 1分鉄則カード */
+    .iron-card {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+      background: #FFFDFD;
+      transition: background 0.15s;
+    }
+    .iron-card.reviewed { border-left-color: var(--primary); background: #F0FDF4; }
+    .iron-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+    .iron-meta { display: flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 700; color: var(--muted); }
+    .iron-no { background: #FEE2E2; color: #B91C1C; padding: 1px 7px; border-radius: 999px; font-weight: 800; }
+    .iron-card.reviewed .iron-no { background: #DCFCE7; color: #166534; }
+    .iron-rule { font-size: 0.94rem; font-weight: 800; color: #111827; cursor: pointer; }
+    .iron-detail { display: none; margin-top: 7px; padding-top: 7px; border-top: 1px dashed #E5E7EB; font-size: 0.82rem; color: #4B5563; }
+    .iron-card.open .iron-detail { display: block; }
+    .iron-chk-btn {
+      border: 1px solid #D1D5DB;
+      background: #fff;
+      color: #374151;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .iron-card.reviewed .iron-chk-btn { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* 5科目 足切り・合格ラインモニター */
+    .mock-row { margin-bottom: 10px; }
+    .mock-row-head { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 700; margin-bottom: 3px; }
+    .mock-bar-track {
+      position: relative;
+      height: 14px;
+      background: #E5E7EB;
+      border-radius: 999px;
+      overflow: visible;
+    }
+    .mock-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--primary), #34D399);
+      transition: width 0.3s ease;
+    }
+    .mock-bar-fill.danger { background: linear-gradient(90deg, #DC2626, #F87171); }
+    .mock-cut-line {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      width: 2.5px;
+      background: #B91C1C;
+      border-radius: 2px;
+    }
+    .mock-cut-label { font-size: 0.74rem; color: var(--muted); }
+
     /* 年間日程テーブル */
     .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
     .filter-btn {
@@ -477,6 +561,12 @@
       <span id="bannerSub">初回読み込みに数秒かかる場合があります。</span>
     </div>
 
+    <!-- 直近の宿題締切 自動カウントダウン -->
+    <div id="nextDueBar" class="next-due-bar">
+      <span id="nextDueText">⏰ 次の宿題締切を計算中...</span>
+      <span id="nextDueDays" class="due-days-pill">--日</span>
+    </div>
+
     <!-- Googleドライブ連携・自動整理クイックバー -->
     <div class="quick-bar">
       <button id="btnAutoOrganize" class="quick-btn q-auto" onclick="runAutoOrganize()">🤖 受信箱を自動整理</button>
@@ -488,6 +578,7 @@
     <!-- タブ切替 -->
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTab('todo', this)">✅ 週別ToDo</button>
+      <button class="tab-btn" onclick="switchTab('iron', this)">⚡ 1分鉄則</button>
       <button class="tab-btn" onclick="switchTab('score', this)">📊 テスト成績</button>
       <button class="tab-btn" onclick="switchTab('schedule', this)">📅 年間日程・締切</button>
       <button class="tab-btn" onclick="switchTab('rule', this)">📁 運用・DB編集</button>
@@ -538,8 +629,38 @@
       <div class="note-box" id="weekNoteBox"></div>
     </section>
 
+    <!-- パネル1.5：弱点 1分鉄則 -->
+    <section id="panel-iron" class="panel">
+      <div class="card">
+        <div class="card-title">
+          <span>⚡ 弱点「1分鉄則」クイック復習</span>
+          <span id="ironProgressBadge" style="font-size:0.78rem; color:var(--primary-dark); font-weight:800;">今日の確認：0 / 0</span>
+        </div>
+        <div class="filter-bar" id="ironFilterBar">
+          <button class="filter-btn active" onclick="filterIron('all', this)">すべて</button>
+          <button class="filter-btn" onclick="filterIron('struct', this)">構造・力学</button>
+          <button class="filter-btn" onclick="filterIron('law', this)">法規</button>
+          <button class="filter-btn" onclick="filterIron('plan', this)">計画</button>
+          <button class="filter-btn" onclick="filterIron('env', this)">環境・設備</button>
+          <button class="filter-btn" onclick="filterIron('const', this)">施工</button>
+        </div>
+        <div id="ironList"></div>
+        <div style="font-size:0.76rem; color:var(--muted); margin-top:6px;">※各カードをタップすると詳細メモが開閉します。「今日確認」チェックは毎日自動でリセットされます。</div>
+      </div>
+    </section>
+
     <!-- パネル2：テスト成績 -->
     <section id="panel-score" class="panel">
+      <!-- 5科目 足切り・合格ラインモニター -->
+      <div class="card">
+        <div class="card-title">
+          <span>🎯 5科目 足切り・合格ラインモニター</span>
+          <span style="font-size:0.74rem; color:var(--muted);">赤線＝令和8年本試験 基準点</span>
+        </div>
+        <div class="filter-bar" id="mockTabBar"></div>
+        <div id="mockMonitorBody"></div>
+      </div>
+
       <div class="card">
         <div class="card-title"><span>テスト・宿題 得点推移（目標：常時80点以上）</span></div>
         <div class="filter-bar" id="scoreFilterBar">
@@ -617,6 +738,8 @@
     let currentWeekIndex = 0;
     let currentFilter = 'all';
     let currentScoreFilter = 'all';
+    let currentIronFilter = 'all';
+    let currentMockIndex = 0;
     let isLoading = false;
     let isSaving = false;
     let initialWeekSet = false;
@@ -764,9 +887,209 @@
       updateCountdown();
       if (db.config.bannerTitle) document.getElementById('bannerTitle').textContent = db.config.bannerTitle;
       if (db.config.bannerSub) document.getElementById('bannerSub').textContent = db.config.bannerSub;
+      renderNextDue();
       renderTodos();
+      renderIronRules();
+      renderMockMonitor();
       renderScores();
       renderSchedule();
+    }
+
+    // ① 直近の宿題締切 自動カウントダウン
+    function renderNextDue() {
+      const bar = document.getElementById('nextDueBar');
+      const txtEl = document.getElementById('nextDueText');
+      const daysEl = document.getElementById('nextDueDays');
+      if (!bar) return;
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const candidates = [];
+      (db.schedules || []).forEach(item => {
+        if (item.done) return;
+        const hwStr = String(item.hw || '');
+        const m = hwStr.match(/(\d{1,2})\/(\d{1,2})/);
+        if (!m) return;
+        const mon = parseInt(m[1], 10);
+        const day = parseInt(m[2], 10);
+        const yr = mon >= 10 ? 2026 : 2027;
+        const dt = new Date(yr, mon - 1, day);
+        const diffDays = Math.round((dt - today) / (1000 * 60 * 60 * 24));
+        if (diffDays >= 0) {
+          candidates.push({ diffDays, label: hwStr, dateKey: `${yr}-${mon}-${day}` });
+        }
+      });
+
+      if (candidates.length === 0) {
+        bar.style.display = 'none';
+        return;
+      }
+      candidates.sort((a, b) => a.diffDays - b.diffDays);
+      const minDays = candidates[0].diffDays;
+      const sameDayLabels = candidates.filter(c => c.diffDays === minDays).map(c => c.label);
+      const joined = sameDayLabels.join(' ／ ');
+
+      bar.style.display = 'flex';
+      bar.className = 'next-due-bar' + (minDays <= 3 ? ' due-urgent' : (minDays <= 7 ? ' due-soon' : ''));
+      txtEl.textContent = `⏰ 次の宿題締切：${joined}`;
+      daysEl.textContent = minDays === 0 ? '本日締切！' : `あと ${minDays}日`;
+    }
+
+    // ② 弱点「1分鉄則」クイック一覧
+    function getIronReviewedSet() {
+      const todayKey = 'iron_rev_' + new Date().toISOString().slice(0, 10);
+      try {
+        return { key: todayKey, set: new Set(JSON.parse(localStorage.getItem(todayKey) || '[]')) };
+      } catch {
+        return { key: todayKey, set: new Set() };
+      }
+    }
+
+    function toggleIronReviewed(no, ev) {
+      ev.stopPropagation();
+      const { key, set } = getIronReviewedSet();
+      if (set.has(no)) set.delete(no);
+      else set.add(no);
+      localStorage.setItem(key, JSON.stringify(Array.from(set)));
+      renderIronRules();
+    }
+
+    function filterIron(subj, btn) {
+      currentIronFilter = subj;
+      document.querySelectorAll('#ironFilterBar .filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderIronRules();
+    }
+
+    function renderIronRules() {
+      const listEl = document.getElementById('ironList');
+      const badgeEl = document.getElementById('ironProgressBadge');
+      if (!listEl) return;
+
+      let rules = [];
+      try {
+        if (db.config && db.config.rulesJson) rules = JSON.parse(db.config.rulesJson);
+      } catch {}
+
+      const subjLabelMap = { struct: '📐 構造・力学', law: '⚖️ 法規', plan: '🏛️ 計画', env: '🌿 環境・設備', const: '🏗️ 施工' };
+      const { set } = getIronReviewedSet();
+      const totalAll = rules.length;
+      const doneAll = rules.filter(r => set.has(r.no)).length;
+      if (badgeEl) badgeEl.textContent = `今日の確認：${doneAll} / ${totalAll}`;
+
+      const filtered = currentIronFilter === 'all' ? rules : rules.filter(r => r.subj === currentIronFilter);
+      listEl.innerHTML = '';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div style="font-size:0.84rem; color:var(--muted); padding:16px 8px; text-align:center;">この科目の鉄則はまだありません</div>';
+        return;
+      }
+
+      filtered.forEach(r => {
+        const isRev = set.has(r.no);
+        const card = document.createElement('div');
+        card.className = 'iron-card' + (isRev ? ' reviewed' : '');
+        card.onclick = () => card.classList.toggle('open');
+        card.innerHTML = `
+          <div class="iron-top">
+            <div class="iron-meta">
+              <span class="iron-no">${r.no}</span>
+              <span>${subjLabelMap[r.subj] || r.subj}</span>
+              <span>｜${r.title}</span>
+            </div>
+            <button class="iron-chk-btn" onclick="toggleIronReviewed('${r.no}', event)">${isRev ? '✅ 確認済' : '○ 今日確認'}</button>
+          </div>
+          <div class="iron-rule">${r.rule}</div>
+          <div class="iron-detail">${r.detail || ''}</div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    // ③ 5科目「足切り・合格ライン」モニター
+    const MOCK_SPECS = [
+      { key: 'plan', label: '計画', max: 20, cut: 11 },
+      { key: 'env', label: '環境・設備', max: 20, cut: 11 },
+      { key: 'law', label: '法規', max: 30, cut: 16 },
+      { key: 'struct', label: '構造', max: 30, cut: 16 },
+      { key: 'const', label: '施工', max: 25, cut: 13 }
+    ];
+    const MOCK_TOTAL_MAX = 125;
+    const MOCK_TOTAL_CUT = 94;
+
+    function selectMock(idx) {
+      currentMockIndex = idx;
+      renderMockMonitor();
+    }
+
+    function renderMockMonitor() {
+      const tabBar = document.getElementById('mockTabBar');
+      const bodyEl = document.getElementById('mockMonitorBody');
+      if (!tabBar || !bodyEl) return;
+
+      let mocks = [];
+      try {
+        if (db.config && db.config.mockJson) mocks = JSON.parse(db.config.mockJson);
+      } catch {}
+
+      if (mocks.length === 0) {
+        bodyEl.innerHTML = '<div style="font-size:0.82rem; color:var(--muted);">模試データが未設定です</div>';
+        return;
+      }
+      if (currentMockIndex >= mocks.length) currentMockIndex = 0;
+
+      tabBar.innerHTML = '';
+      mocks.forEach((m, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'filter-btn' + (idx === currentMockIndex ? ' active' : '');
+        btn.textContent = m.name;
+        btn.onclick = () => selectMock(idx);
+        tabBar.appendChild(btn);
+      });
+
+      const cur = mocks[currentMockIndex];
+      const hasAny = MOCK_SPECS.some(sp => cur[sp.key] !== null && cur[sp.key] !== undefined && cur[sp.key] !== '');
+      let html = '';
+      let totalVal = 0;
+
+      MOCK_SPECS.forEach(sp => {
+        const raw = cur[sp.key];
+        const hasVal = raw !== null && raw !== undefined && raw !== '';
+        const val = hasVal ? Number(raw) : 0;
+        if (hasVal) totalVal += val;
+        const pct = hasVal ? Math.min(100, Math.round((val / sp.max) * 100)) : 0;
+        const cutPct = Math.round((sp.cut / sp.max) * 100);
+        const diff = val - sp.cut;
+        const statusStr = hasVal
+          ? (diff >= 0 ? `<span style="color:var(--primary-dark);">${val} / ${sp.max}点（基準+${diff}）</span>` : `<span style="color:var(--accent);">${val} / ${sp.max}点（足切り${diff}）</span>`)
+          : `<span class="mock-cut-label">未実施（基準 ${sp.cut} / ${sp.max}点）</span>`;
+        html += `
+          <div class="mock-row">
+            <div class="mock-row-head"><span>${sp.label}</span><span>${statusStr}</span></div>
+            <div class="mock-bar-track">
+              <div class="mock-bar-fill ${hasVal && diff < 0 ? 'danger' : ''}" style="width:${pct}%;"></div>
+              <div class="mock-cut-line" style="left:${cutPct}%;" title="基準点 ${sp.cut}点"></div>
+            </div>
+          </div>
+        `;
+      });
+
+      const totalPct = hasAny ? Math.min(100, Math.round((totalVal / MOCK_TOTAL_MAX) * 100)) : 0;
+      const totalCutPct = Math.round((MOCK_TOTAL_CUT / MOCK_TOTAL_MAX) * 100);
+      const totalDiff = totalVal - MOCK_TOTAL_CUT;
+      const totalStatus = hasAny
+        ? (totalDiff >= 0 ? `<span style="color:var(--primary-dark);">${totalVal} / ${MOCK_TOTAL_MAX}点（基準+${totalDiff}）</span>` : `<span style="color:var(--accent);">${totalVal} / ${MOCK_TOTAL_MAX}点（あと${-totalDiff}点）</span>`)
+        : `<span class="mock-cut-label">未実施（令和8年合格基準 ${MOCK_TOTAL_CUT} / ${MOCK_TOTAL_MAX}点）</span>`;
+
+      html += `
+        <div class="mock-row" style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--border);">
+          <div class="mock-row-head"><span>🏆 総合得点</span><span>${totalStatus}</span></div>
+          <div class="mock-bar-track" style="height:16px;">
+            <div class="mock-bar-fill ${hasAny && totalDiff < 0 ? 'danger' : ''}" style="width:${totalPct}%;"></div>
+            <div class="mock-cut-line" style="left:${totalCutPct}%;" title="総合基準点 ${MOCK_TOTAL_CUT}点"></div>
+          </div>
+        </div>
+      `;
+      bodyEl.innerHTML = html;
     }
 
     function renderTodos() {
@@ -1008,13 +1331,14 @@
 
     function toggleSched(idx) {
       db.schedules[idx].done = !db.schedules[idx].done;
+      renderNextDue();
       renderSchedule();
       saveToSheet();
     }
 
     function filterSchedule(phase, btn) {
       currentFilter = phase;
-      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('#panel-schedule .filter-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       renderSchedule();
     }
