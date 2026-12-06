@@ -185,6 +185,17 @@
       cursor: pointer;
     }
     .week-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .week-ellipsis { color: #9CA3AF; font-size: 0.78rem; padding: 0 2px; align-self: center; }
+    .week-select {
+      background: #fff;
+      border: 1px solid #D1D5DB;
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
 
     /* カード共通 */
     .card {
@@ -488,6 +499,7 @@
         <div class="week-switcher">
           <button class="week-nav-btn" id="prevWeekBtn" onclick="moveWeek(-1)">◀ 前の週</button>
           <div class="week-pills" id="weekPills"></div>
+          <select id="weekSelect" class="week-select" onchange="jumpToWeek(this.value)" aria-label="週を選択"></select>
           <button class="week-nav-btn" id="nextWeekBtn" onclick="moveWeek(1)">次の週 ▶</button>
         </div>
 
@@ -763,13 +775,44 @@
       if (!db.weeks || db.weeks.length === 0) return;
 
       if (currentWeekIndex >= db.weeks.length) currentWeekIndex = db.weeks.length - 1;
-      db.weeks.forEach((w, idx) => {
+
+      // 全週ジャンプ用プルダウン更新
+      const selEl = document.getElementById('weekSelect');
+      if (selEl) {
+        selEl.innerHTML = '';
+        db.weeks.forEach((w, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = '📅 ' + w.pillLabel;
+          if (idx === currentWeekIndex) opt.selected = true;
+          selEl.appendChild(opt);
+        });
+      }
+
+      // ピルは現在週の前後最大5件だけ表示（増えても1行スッキリ維持）
+      const maxPills = 5;
+      const startIdx = Math.max(0, Math.min(currentWeekIndex - 2, db.weeks.length - maxPills));
+      const endIdx = Math.min(db.weeks.length, startIdx + maxPills);
+      if (startIdx > 0) {
+        const sp = document.createElement('span');
+        sp.className = 'week-ellipsis';
+        sp.textContent = '…';
+        pillsEl.appendChild(sp);
+      }
+      for (let idx = startIdx; idx < endIdx; idx++) {
+        const w = db.weeks[idx];
         const btn = document.createElement('button');
         btn.className = 'week-pill' + (idx === currentWeekIndex ? ' active' : '');
         btn.textContent = w.pillLabel;
         btn.onclick = () => { currentWeekIndex = idx; renderTodos(); };
         pillsEl.appendChild(btn);
-      });
+      }
+      if (endIdx < db.weeks.length) {
+        const sp = document.createElement('span');
+        sp.className = 'week-ellipsis';
+        sp.textContent = '…';
+        pillsEl.appendChild(sp);
+      }
       document.getElementById('prevWeekBtn').disabled = currentWeekIndex === 0;
       document.getElementById('nextWeekBtn').disabled = currentWeekIndex === db.weeks.length - 1;
 
@@ -807,6 +850,14 @@
     function moveWeek(delta) {
       const next = currentWeekIndex + delta;
       if (next >= 0 && next < db.weeks.length) {
+        currentWeekIndex = next;
+        renderTodos();
+      }
+    }
+
+    function jumpToWeek(idxStr) {
+      const next = parseInt(idxStr, 10);
+      if (!isNaN(next) && next >= 0 && next < db.weeks.length) {
         currentWeekIndex = next;
         renderTodos();
       }
