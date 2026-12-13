@@ -790,6 +790,26 @@
       return data;
     }
 
+    // 今日の日付以下で最も新しい開始日の週インデックスを自動判定（該当なし時のみdefaultWeekへフォールバック）
+    function resolveInitialWeekIndex(weeks, defaultWeekKey) {
+      const now = new Date();
+      const todayNum = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+      let bestIdx = -1;
+      let bestStartNum = -1;
+      weeks.forEach((w, idx) => {
+        const m = String((w && w.key) || '').match(/^w(\d{4})_(\d{2})(\d{2})$/);
+        if (!m) return;
+        const startNum = Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+        if (startNum <= todayNum && startNum > bestStartNum) {
+          bestStartNum = startNum;
+          bestIdx = idx;
+        }
+      });
+      if (bestIdx >= 0) return bestIdx;
+      const foundIdx = weeks.findIndex(w => w.key === (defaultWeekKey || ''));
+      return foundIdx >= 0 ? foundIdx : Math.max(0, weeks.length - 1);
+    }
+
     // スプレッドシートから全データ取得
     async function loadFromSheet(manual = false) {
       if (!getSavedPinHash() || isLoading || isSaving) return;
@@ -806,9 +826,7 @@
         localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(db));
 
         if (!initialWeekSet && db.weeks.length > 0) {
-          const defKey = db.config.defaultWeek || '';
-          const foundIdx = db.weeks.findIndex(w => w.key === defKey);
-          currentWeekIndex = foundIdx >= 0 ? foundIdx : Math.max(0, db.weeks.length - 1);
+          currentWeekIndex = resolveInitialWeekIndex(db.weeks, db.config.defaultWeek || '');
           initialWeekSet = true;
         }
         renderAll();
@@ -1360,9 +1378,7 @@
         try {
           db = JSON.parse(cached);
           if (!initialWeekSet && db.weeks && db.weeks.length > 0) {
-            const defKey = (db.config && db.config.defaultWeek) || '';
-            const foundIdx = db.weeks.findIndex(w => w.key === defKey);
-            currentWeekIndex = foundIdx >= 0 ? foundIdx : Math.max(0, db.weeks.length - 1);
+            currentWeekIndex = resolveInitialWeekIndex(db.weeks, (db.config && db.config.defaultWeek) || '');
             initialWeekSet = true;
           }
           renderAll();
